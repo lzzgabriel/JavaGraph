@@ -10,12 +10,9 @@ import java.util.stream.IntStream;
 public class GraphFrame extends JFrame {
 
     // width and height-related properties
-    final int width = 800; final int halfWidth = width / 2;
-    final BigDecimal bWidth = BigDecimal.valueOf(width);
-    final int height = 800; final int halfHeight = height / 2;
-    final BigDecimal bHeight = BigDecimal.valueOf(height);
-    final int scale = 10;
-    final BigDecimal bScale = BigDecimal.valueOf(scale);
+    final int width = 800;
+    final int height = 800;
+    int scale = 10;
 
     /**
      * Instead of calculating a y for each x pixel, we instead calculate carthesian coordinates of {@code x} and {@code f(x)} (or y).
@@ -23,20 +20,29 @@ public class GraphFrame extends JFrame {
      */
     int[][] calculatedCoordinates;
 
+    private JPanel carthesianPanel;
+
     public void start() {
         setSize(width + 10, height + 100); // small offsets for UI
 
         setLayout(new BorderLayout());
 
-        var carthesianPanel = new JPanel(){
+        addMouseWheelListener(e -> {
+            double rotation = e.getPreciseWheelRotation();
+
+            scale += rotation;
+            repaint();
+        });
+
+        carthesianPanel = new JPanel(){
             @Override
-            public void paint(Graphics g) {
-                super.paint(g);
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
 
                 var g2d = (Graphics2D) g;
                 g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                drawCarthesianLines(g2d);
+                drawCarthesianLines(g2d, this);
 
                 if (calculatedCoordinates == null) {
                     return;
@@ -69,7 +75,7 @@ public class GraphFrame extends JFrame {
                     addItem(value);
                 }
             }};
-            functionCombo.addActionListener(e -> {
+            functionCombo.addActionListener(_ -> {
                 if (functionCombo.getSelectedItem() == MathFunctions.Custom) {
                     formulaField.setEnabled(true);
                 } else {
@@ -79,7 +85,7 @@ public class GraphFrame extends JFrame {
             add(functionCombo, BorderLayout.NORTH);
             add(new JButton("Calc"){{
                 addActionListener(_ -> {
-                    calculatedCoordinates = IntStream.range(0, width + 1)
+                    calculatedCoordinates = IntStream.range(0, getWidth() + 1)
                             .parallel()
                             .mapToObj(x -> {
                                 var theFunction = (MathFunctions) functionCombo.getSelectedItem();
@@ -110,9 +116,9 @@ public class GraphFrame extends JFrame {
 
     double normalizeX(int x) {
         double normalized = new BigDecimal((double) x)
-                .divide(bWidth, 20, RoundingMode.HALF_EVEN)
-                .multiply(bScale).multiply(new BigDecimal(2))
-                .subtract(bScale)
+                .divide(new BigDecimal(carthesianPanel.getWidth()), 20, RoundingMode.HALF_EVEN)
+                .multiply(new BigDecimal(scale)).multiply(new BigDecimal(2))
+                .subtract(new BigDecimal(scale))
                 .doubleValue();
         //IO.println("x: " + x + " normalized to: " + normalized);
         return normalized;
@@ -121,9 +127,9 @@ public class GraphFrame extends JFrame {
     int specifyY(double y) {
         print("y: " + y + "\n");
         try {
-            int specified = height - new BigDecimal(y).add(bScale)
-                    .divide(bScale.multiply(new BigDecimal(2)), 20, RoundingMode.HALF_EVEN)
-                    .multiply(bHeight)
+            int specified = carthesianPanel.getHeight() - new BigDecimal(y).add(new BigDecimal(scale))
+                    .divide(new BigDecimal(scale).multiply(new BigDecimal(2)), 20, RoundingMode.HALF_EVEN)
+                    .multiply(new BigDecimal(carthesianPanel.getHeight()))
                     .intValue();
             print(" specified to: " + specified + "\n");
             return specified;
@@ -134,15 +140,19 @@ public class GraphFrame extends JFrame {
         }
     }
 
-    void drawCarthesianLines(Graphics2D g2d) {
+    void drawCarthesianLines(Graphics2D g2d, JPanel carthesian) {
         g2d.setColor(Color.BLACK);
+        int width = carthesian.getWidth();
+        int height = carthesian.getHeight();
+        double halfWidth = width / 2.0;
+        double halfHeight = height / 2.0;
         g2d.draw(new Line2D.Double(0.0, halfHeight, width, halfHeight));
         g2d.draw(new Line2D.Double(halfWidth, 0, halfWidth, height));
         for (int i = -scale; i <= scale; i++) {
-            int x = (width / 2 + width / 2 / scale * i);
-            int y = height - (height / 2 + height / 2 / scale * i);
-            g2d.drawString(String.valueOf(i), x, height / 2);
-            g2d.drawString(String.valueOf(i), width / 2, y);
+            int x = (int) (halfWidth + halfWidth / scale * i);
+            int y = height - (int) (halfHeight + halfHeight / scale * i);
+            g2d.drawString(String.valueOf(i), x, (int) halfHeight);
+            g2d.drawString(String.valueOf(i), (int) halfWidth, y);
         }
     }
 
